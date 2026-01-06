@@ -1,0 +1,56 @@
+{
+	"Metadata":
+	{
+		"Name": "Spindash Meter +",
+		"UniqueID": "soren-lily-spindash-meter",
+		"Author": "Soren Lily, Akaihi, Blackstorm",
+		"Description": "A charge meter for the spindash.\n\nThis mod supports most modded characters, but you can enable a specific palette if you need (or want).",
+		"ModVersion": "1.0.0"
+	},
+	"Settings":
+	{
+		"List":
+		[
+			{
+				"InternalName": "player1palette",
+				"DisplayName": "Player 1 Palette",
+				"Variable": "force_meter_player1",
+				"DefaultValue": "0",
+				"Options":
+				{
+					"0x0": "Auto-select",
+					"0x1": "Sonic",
+					"0x2": "Tails",
+					"0x3": "Knuckles",
+					"0x4": "Amy",
+					"0x5": "Metal Sonic",
+					"0x6": "Mighty",
+					"0x7": "Ray",
+					"0x8": "Shadow",
+					"0x9": "Blaze",
+					"0xa": "Cream"
+				}
+			},
+			{
+				"InternalName": "player2palette",
+				"DisplayName": "Player 2 Palette",
+				"Variable": "force_meter_player2",
+				"DefaultValue": "0",
+				"Options":
+				{
+					"0x0": "Auto-select",
+					"0x1": "Sonic",
+					"0x2": "Tails",
+					"0x3": "Knuckles",
+					"0x4": "Amy",
+					"0x5": "Metal Sonic",
+					"0x6": "Mighty",
+					"0x7": "Ray",
+					"0x8": "Shadow",
+					"0x9": "Blaze",
+					"0xa": "Cream"
+				}
+			}
+		]
+	}
+}

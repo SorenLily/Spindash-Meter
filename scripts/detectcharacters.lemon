@@ -1,0 +1,154 @@
+global bool Shadow3D2D
+global string current_character_name
+global string pip_indices
+
+function void Character.Initialization.shared(u8 character)
+{
+    if (A0 == 0xffffb000)
+    {
+        Shadow3D2D = false
+        current_character_name = ""
+        pip_indices = ""
+    }
+    base.Character.Initialization.shared(character)
+}
+
+// The following are hooks to functions within other custom character mods.
+// Even though most of the code here does nothing, declaring these hooks allows us
+// to safely call these functions in our code, regardless of whether the mods they
+// come from are lower priority, higher priority, or are not loaded at all.
+
+// MISC detection
+function string MISC.GetStringFromChar(u8 char)
+{
+    return base.MISC.GetStringFromChar(char)
+}
+
+// Specific handling for Amy Galore to get the current sprite
+function string getGaloreAmyIcon()
+{
+    return base.getGaloreAmyIcon()
+}
+
+// Same as above but for pre-MISC Amy Galore 
+function string AmyMISC.getMenuSprite(bool actSelect)
+{
+	return base.AmyMISC.getMenuSprite(actSelect)
+}
+
+// SCF detection (Sonic)
+function string SonicBase.CharSelectGetCharacterName()
+{
+    return base.SonicBase.CharSelectGetCharacterName()
+}
+
+// SCF detection (Tails)
+function string TailsBase.CharSelectGetCharacterName()
+{
+    return base.TailsBase.CharSelectGetCharacterName()
+}
+
+// 3Din2DShadow detection
+function bool ShadowCustomRendering(u8 character, u8 variant, s16 px, s16 py, bool asSmallGhost)
+{
+    // If this gets run, Shadow is being drawn. (We do not call this function.)
+    Shadow3D2D = true
+    return base.ShadowCustomRendering(character, variant, px, py, asSmallGhost)
+}
+
+// This is where we sort out what sprites to use based on which character is active.
+function void detectCharacters()
+{
+    // In addition to drawing the correctly colored hull for each character, different
+    // characters require different palette indices on the pips to look good. Most characters
+    // use indices 2-3-4, but not all.
+    string key = ""
+    string indices = ""
+
+    // Check SCF characters
+    // The value returned from these functions allows us to tell which SCF character is active.
+    string SCF_sonic = SonicBase.CharSelectGetCharacterName()
+    string SCF_tails = TailsBase.CharSelectGetCharacterName()
+    if (char.character == CHARACTER_SONIC && SCF_sonic == "Blaze")
+    {
+        key = "blaze"
+        indices = "234"
+    }
+    else if (char.character == CHARACTER_SONIC && SCF_sonic == "MAmy")
+    {
+        key = "amy"
+        indices = "234"
+    }
+    else if (char.character == CHARACTER_TAILS && SCF_tails == "Cream")
+    {
+        key = "cream"
+        indices = "89b"
+    }
+    
+    // Check ECSU characters
+    // u8[0xffffe654] is the value of the active modded character, 0 if none.
+    // Mighty -> 1, Ray -> 2, Amy -> 3, Modern Amy -> 14, Cream -> 16
+    if (u8[0xffffe654] > 0)
+    {
+        if (u8[0xffffe654] <= 3)
+        {
+            constant array<string> name = { "mighty", "ray", "amy" }
+            key = name[u8[0xffffe654] - 1]
+            indices = "234"
+        }
+        else if (u8[0xffffe654] == 14)
+        {
+            key = "amy"
+            indices = "234"
+        }
+        else if (u8[0xffffe654] == 16)
+        {
+            key = "cream"
+            indices = "89b"
+        }
+    }
+
+    // Check MISC characters
+    // Calling MISC.GetStringFromChar(global.characters) allows us to tell which MISC character is active.
+    string misc = MISC.GetStringFromChar(global.characters)
+    if (char.character == CHARACTER_SONIC && (misc == "CHARACTER_AMY" || misc == "CHARACTER_AMY_TAILS"))
+    {
+        key = "amy"
+        // Calling getGaloreAmyIcon() allows us to check which sprite setting is being used.
+        // If it's the "origins" sprite, the palette needs to be shifted to look good.
+        if (getGaloreAmyIcon() == "hud_lives_icon_char4")
+            indices = "234"
+        else
+            indices = "345"
+    }
+    // Same as above but for pre-MISC Amy Galore
+    else if (char.character == CHARACTER_SONIC && misc == "" && global.characters >= 4)
+    {
+        key = "amy"
+        if (AmyMISC.getMenuSprite(false) == "dataSel_char4")
+			indices = "234"
+		else
+            indices = "345"
+    }
+    else if (char.character == CHARACTER_SONIC && misc == "CHARACTER_METALSONIC")
+    {
+        key = "msonic"
+        indices = "234"
+    }
+    
+    // Check non-extra-slot replacement characters
+    if (char.character == CHARACTER_SONIC && Shadow3D2D)
+    {
+        key = "shadow"
+        indices = "234"
+    }
+    
+    // Handle unmodded characters
+    if (key == "")
+    {
+        key = character_keys[char.character]
+        indices = (char.character == 1) ? "89b" : "234"
+    }
+    current_character_name = key
+    pip_indices = indices
+}

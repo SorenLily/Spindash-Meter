@@ -1,0 +1,110 @@
+//# script-feature-level(2)
+include detectcharacters
+
+global u8 force_meter_player1
+global u8 force_meter_player2
+
+global u16 AIZ1_firewall_timer	// Timer for AIZ1 firewall priority toggle
+
+// These are global for convenience.
+global bool meter.flip_x
+global bool meter.flip_y
+global bool meter.priority
+
+constant array<string> character_keys = { "sonic", "tails", "knuckles", "amy", "msonic", "mighty", "ray", "shadow", "blaze", "cream" }
+
+// Helper function
+function void RenderMeterSprite(string key, u16 screen_pos.x, u16 screen_pos.y, u16 queue, float opacity)
+{
+	SpriteHandle spr = Renderer.addSpriteHandle(key, (screen_pos.x), (screen_pos.y), queue)
+	spr.setFlipX(meter.flip_x)
+	spr.setFlipY(meter.flip_y)
+	spr.setPriorityFlag(meter.priority)
+	spr.setOpacity(opacity)
+	spr.setPaletteOffset(0x40 + 0x20 * char.character)
+}
+
+// Helper function
+// This is the main logic of the mod.
+function void drawMeter()
+{
+	// Compute on-screen position of the meter
+    u16 screen_pos.x = (objA0.position.x.u16 - camera.foreground.x.u16) + char.hitbox_extends.x - 18
+	u16 screen_pos.y = (objA0.position.y.u16 - camera.foreground.y.u16) + char.hitbox_extends.y - 38
+	if (char.character == CHARACTER_TAILS && u8[0xffffe654] != 3)
+		screen_pos.y += 4
+	// The meter looks weird if it's drawn in front of the AIZ firewall. So give it sprite priority unless that is active.
+	meter.priority = (AIZ1_firewall_timer == 0)
+	// Flip the sprite based on character orientation, and adjust position accordingly.
+	meter.flip_x = (char.render_flags & 1)
+	meter.flip_y = global.inv_gravity
+    if (meter.flip_x) 
+		screen_pos.x += 18
+	if (meter.flip_y) 
+		screen_pos.y += 39
+
+	// This sets current_character_name and pip_indices based on what character is active.
+	detectCharacters()
+
+	// Draw the transparent background.
+    string key = "background"
+	// Except use the hollow version with Shadow since the filled one has bad contrast with his black pips.
+	if (Shadow3D2D)
+		key += "_hollow"
+	RenderMeterSprite(key, screen_pos.x, screen_pos.y, 0xe000, 0.36f)
+
+	// Draw the meter's hull.
+	u8 force_palette = (A0 == 0xffffb000 ? force_meter_player1 : force_meter_player2)
+	key = "hull_"
+	if (force_palette)
+		key += character_keys[force_palette - 1]
+	else
+		key += current_character_name
+
+	RenderMeterSprite(key, screen_pos.x, screen_pos.y, 0xe001, 1.0f)
+	// Draw the meter pips, up to 8 of them.
+	u8 i = 0
+	while (i < 8)
+	{
+		// u8[A0 + 0x3e] is the upper byte of char.spindash_charge, so it's how many multiples of 0x100 charge there are.
+		if (i < u8[A0 + 0x3e])
+		{
+			key = "pip_"
+			if (force_palette)
+				key += character_keys[force_palette - 1]
+			else
+				key += pip_indices
+		}
+		else
+			break
+
+		RenderMeterSprite(key, screen_pos.x + (meter.flip_x ? -1 : 1), screen_pos.y + (meter.flip_y ? -1 : 1), 0xe001, 1.0f)
+		screen_pos.x += (meter.flip_x ? -4 : 4)
+		i += 1
+	}
+}
+
+//# translated(0x011bde) end(0x011cf0)
+//# translated(0x011d16) end(0x011da4)
+//# translated(0x0151fc) end(0x01530c)
+//# translated(0x015332) end(0x0153c0)
+function bool Character.UpdateSpindash()
+{
+	bool result = base.Character.UpdateSpindash()
+	if (char.spindash)
+		drawMeter()
+
+	if (AIZ1_firewall_timer)
+		AIZ1_firewall_timer--
+	
+	return result
+}
+
+function void fn04fbea()
+{
+	// Apparently if this is true, this function will spawn the AIZ firewall.
+	// When that happens, set the timer.
+	if (u8[0xffffeec6] != 0)
+		AIZ1_firewall_timer = 420
+	base.fn04fbea()
+}
